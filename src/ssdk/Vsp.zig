@@ -254,7 +254,7 @@ const VspDefaults = struct {
         _ = address;
         _ = reject;
         _ = max_reject_len;
-        return ssdk.PluginStates.@"continue";
+        return @intFromEnum(ssdk.PluginStates.@"continue");
     }
 
     pub fn clientCommand(
@@ -265,7 +265,7 @@ const VspDefaults = struct {
         _ = this;
         _ = entity;
         _ = args;
-        return ssdk.PluginStates.@"continue";
+        return @intFromEnum(ssdk.PluginStates.@"continue");
     }
 };
 

@@ -77,16 +77,18 @@
 //! earlier) - the .vdf route is what actually loads this on a live server.
 
 const std = @import("std");
+
+const root = @import("zroot");
+const ipc = root.ipc;
+const ssdk = root.ssdk;
+
 const zjr = @import("zjr");
-const ipc = @import("zroot").ipc;
 const Request = ipc.Request;
 const Shutdown = ipc.Shutdown;
 const Event = ipc.Event.Event;
 const Identifiers = ipc.IdentifierRegistry.Identifiers;
 const VTableHooks = @import("hooks").VTableHook;
-const root = @import("zroot");
 const Indexes = root.codegen.indexes;
-const ssdk = root.ssdk;
 const Vsp = ssdk.Vsp;
 const VspHost = ssdk.VspHost;
 const Manager = @import("plugin/PluginManager.zig");
@@ -281,8 +283,8 @@ fn load(
     // available; the pointer itself stays valid for the whole process
     // lifetime.
     game_queries.setEngine(engine);
-    engine_commands.bind(engine orelse return false);
-    engine_clients.bind(engine orelse return false);
+    engine_commands.bind(engine);
+    engine_clients.bind(engine);
     var cvar_version_buffer: [32]u8 = undefined;
     const cvar_version = std.fmt.bufPrintZ(
         &cvar_version_buffer,
@@ -513,14 +515,14 @@ fn clientCommand(
     args: *const ssdk.ClientCommand,
 ) callconv(.c) c_int {
     _ = this;
-    const command = args.commandText() orelse return ssdk.PluginStates.@"continue";
+    const command = args.commandText() orelse return @intFromEnum(ssdk.PluginStates.@"continue");
 
     engine_clients.beginCommand(entity);
     sendManagerEvent(.clientCommand, command);
     return if (engine_clients.endCommand())
-        ssdk.PluginStates.stop
+        @intFromEnum(ssdk.PluginStates.stop)
     else
-        ssdk.PluginStates.@"continue";
+        @intFromEnum(ssdk.PluginStates.@"continue");
 }
 
 pub export fn CreateInterface(name: [*:0]const u8, return_code: ?*c_int) callconv(.c) ?*anyopaque {
