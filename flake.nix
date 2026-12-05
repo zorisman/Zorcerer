@@ -10,6 +10,17 @@
       pkgs = nixpkgs.legacyPackages.${system};
     in
     {
+      packages.${system}.default = pkgs.stdenv.mkDerivation {
+        pname = "zorcerer";
+        version = "0.1.0";
+        src = ./.;
+
+        nativeBuildInputs = [ pkgs.zig_0_16 ];
+
+        buildPhase = ''
+          zig build
+        '';
+      };
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           pkgs.zig_0_16
