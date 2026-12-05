@@ -75,7 +75,10 @@ pub const Queries = struct {
     }
 
     /// Returns the cached map name, or an empty slice outside a level.
-    fn mapName(self: *const Queries) []const u8 {
+    ///
+    /// Public because the `QueryResult` builders read it from the engine-side
+    /// instance while assembling the `server_info` result.
+    pub fn mapName(self: *const Queries) []const u8 {
         return self.map_name[0..self.map_name_len];
     }
 

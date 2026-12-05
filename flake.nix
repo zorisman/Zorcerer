@@ -3,6 +3,10 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+  # The default flake source copy carries only the `extern/` gitlinks, not the
+  # checked-out dependency files that `zig build` needs.
+  inputs.self.submodules = true;
+
   outputs =
     { self, nixpkgs }:
     let
@@ -29,7 +33,13 @@
 
           # The C++ index analyzer is optional and needs system Clang/LLVM
           # development packages, which this derivation does not provide.
-          zig build -Dskip-analyze=true --prefix "$out"
+          # Use the native target so Zig picks up Nix's glibc dynamic linker;
+          # the project's default gnu target embeds /lib64, which Zig refuses
+          # to run inside the sandbox.
+          zig build \
+            -Dskip-analyze=true \
+            -Dtarget=native \
+            --prefix "$out"
           runHook postBuild
         '';
 
