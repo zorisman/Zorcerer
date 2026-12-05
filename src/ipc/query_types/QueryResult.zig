@@ -1,6 +1,7 @@
 const std = @import("std");
 const zroot = @import("zroot");
-const GameQueries = @import("GameQueries.zig").Queries;
+const GameQueriesModule = @import("GameQueries.zig");
+const GameQueries = GameQueriesModule.Queries;
 const ipc = zroot.ipc;
 const Query = ipc.Query.Query;
 const QueryError = ipc.Query.Query.QueryError;
@@ -118,7 +119,7 @@ pub const ServerInfo = struct {
         const engine = queries.engine orelse return QueryError.EngineUnavailable;
         const abi = EngineAbi.bind(engine);
 
-        var game_dir: [queries.max_text_len]u8 = undefined;
+        var game_dir: [GameQueriesModule.max_text_len]u8 = undefined;
         @memset(&game_dir, 0);
         abi.get_game_dir(engine, &game_dir, game_dir.len);
         const game_dir_len = std.mem.indexOfScalar(u8, &game_dir, 0) orelse game_dir.len;
@@ -161,7 +162,7 @@ pub const PlayerInfo = struct {
         const engine = queries.engine orelse return QueryError.EngineUnavailable;
         const abi = EngineAbi.bind(engine);
 
-        var info: PlayerInfo = std.mem.zeroes(PlayerInfo);
+        var info: SsdkPlayerInfo = std.mem.zeroes(SsdkPlayerInfo);
         const present = abi.get_player_info(engine, index, &info);
         if (!present) {
             return std.json.Stringify.valueAlloc(allocator, QueryResult.PlayerInfo{

@@ -2,6 +2,7 @@
   description = "The new way of creating plugins for Source games";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.self.submodules = true;
 
   outputs =
     { self, nixpkgs }:
@@ -23,7 +24,15 @@
           export ZIG_LOCAL_CACHE_DIR="$TMPDIR/zig-local-cache"
           mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$ZIG_LOCAL_CACHE_DIR" "$out"
 
-          zig build -Dskip-analyze=true --prefix "$out"
+          # The C++ index analyzer is optional and needs system Clang/LLVM
+          # development packages, which this derivation does not provide.
+          # Use the native target so Zig picks up Nix's glibc dynamic linker;
+          # the project's default gnu target embeds /lib64, which Zig refuses
+          # to run inside the sandbox.
+          zig build \
+            -Dskip-analyze=true \
+            -Dtarget=native \
+            --prefix "$out"
           runHook postBuild
         '';
 
