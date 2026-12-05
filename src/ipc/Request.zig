@@ -1,8 +1,7 @@
 //! One operation notification sent by the plugin-manager child.
 //!
-//! The child reports log lines (`.stderr`) and its readiness (`.ready`) as
-//! JSON-RPC notifications; the Entrypoint's listener executes them without a
-//! reply.
+//! The child reports log lines (`.stderr`) as JSON-RPC notifications; the
+//! Entrypoint's listener executes them without a reply.
 
 const std = @import("std");
 const zjr = @import("zjr");
@@ -14,8 +13,7 @@ const Request = @import("Request.zig");
 
 /// What the receiver should do with `message`.
 operation: Operation,
-/// Payload for `operation`; for `.stderr` it is logged verbatim, for
-/// `.ready` it is the child's readiness text.
+/// Log line to forward to the parent's log sink.
 message: []const u8,
 
 /// Parses one JSON-RPC operation notification.
@@ -65,16 +63,6 @@ pub fn send(self: *const @This(), fd: std.os.linux.fd_t) !void {
     );
     defer allocator.free(payload);
     try Frame.write(fd, payload);
-}
-
-/// Reports the child's readiness state with a `ready` notification.
-///
-/// `message` is the child's readiness text. The Entrypoint treats its expected
-/// readiness text as success and any other text as a failed startup.
-/// Errors are those of `send`.
-pub fn ready(fd: std.os.linux.fd_t, message: []const u8) !void {
-    var request = @This(){ .operation = .ready, .message = message };
-    try request.send(fd);
 }
 
 /// An operation notification parsed from a JSON-RPC request.

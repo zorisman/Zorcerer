@@ -298,19 +298,16 @@ fn handleClientPrint(
 }
 
 /// Listener for the manager's messages: reads framed JSON-RPC messages from
-/// `socket` until the expected response or readiness arrives.
+/// `socket` until the response with `expected_response_id` arrives.
 ///
-/// Notifications (`.stderr` log lines and `.ready`) are executed without a
-/// reply, so child logging cannot terminate the listener or satisfy a pending
-/// event exchange. Child game queries, filesystem requests, engine commands,
-/// and client prints are executed through `query_handler`, `file_handler`,
-/// `command_handler`, and `client_print_handler` while the listener keeps
-/// waiting for its own response. Responses are matched against
-/// `expected_response_id`.
+/// `.stderr` log notifications are executed without a reply, so child logging
+/// cannot terminate the listener or satisfy a pending event exchange. Child
+/// game queries, filesystem requests, engine commands, and client prints are
+/// executed through `query_handler`, `file_handler`, `command_handler`, and
+/// `client_print_handler` while the listener keeps waiting for its own
+/// response.
 ///
-/// `expected_response_id` is null while waiting for readiness: the listener
-/// returns after a successful `.ready` and fails with `error.PluginLoadFailed`
-/// on a failed readiness text. For event exchanges it is
+/// For event exchanges `expected_response_id` is
 /// `Identifiers.event_request_id`; for the shutdown handshake it is
 /// `Identifiers.shutdown_request_id`. The listener returns after handling that
 /// response.
@@ -324,7 +321,7 @@ fn handleClientPrint(
 /// `handleResponse`.
 pub fn jsonListener(
     socket: std.os.linux.fd_t,
-    expected_response_id: ?i64,
+    expected_response_id: i64,
     query_handler: ?QueryHandler,
     file_handler: ?FileHandler,
     command_handler: ?CommandHandler,
@@ -396,8 +393,7 @@ pub fn jsonListener(
             else => return err,
         };
         defer request.deinit();
-
-        if (expected_response_id == null) return;
+        _ = try handleRequest(request.value);
     }
 }
 

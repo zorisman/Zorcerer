@@ -192,8 +192,8 @@ pub fn encode(
 /// Serializes `request` as a JSON-RPC request and sends it as one frame.
 ///
 /// Precondition: the command text already passed `validate()` and the
-/// parent is listening for child requests, which holds while it waits for
-/// readiness, an event response, or the shutdown answer.
+/// parent is listening for child requests, which holds while it waits for an
+/// event response or the shutdown answer.
 ///
 /// Errors: `error.WriteFailed` when the request does not fit the stack buffer
 /// or the write fails, `error.OutOfMemory` while encoding the parameters, and
