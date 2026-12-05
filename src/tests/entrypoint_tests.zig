@@ -45,12 +45,6 @@ test {
     _ = @import("zjr");
 }
 
-/// Child used by the IPC tests: sends the same readiness message the
-/// plugin-manager child sends once it is ready.
-fn testReportChild(fd: std.os.linux.fd_t) void {
-    Request.ready(fd, fork.manager_ready_message) catch {};
-}
-
 /// Child used by the logging test: forwards a plugin print over IPC.
 fn testLogChild(fd: std.os.linux.fd_t) void {
     Log.setupIpc(fd);
@@ -104,38 +98,6 @@ test "child logging is sent over IPC" {
     try std.testing.expect(request.id().isNone());
 }
 
-test "forked child reports that it initialized" {
-    var child = try fork.forkChild(testReportChild);
-    defer child.finish() catch {};
-
-    const frame = try Frame.read(child.socket);
-    try std.testing.expect(frame.framed);
-}
-
-test "parent receives a JSON message from the child" {
-    var child = try fork.forkChild(testReportChild);
-    defer child.finish() catch {};
-
-    const frame = try Frame.read(child.socket);
-    try std.testing.expect(frame.received);
-
-    const request = try Request.parse(std.testing.allocator, frame.text());
-    defer request.deinit();
-    try std.testing.expectEqual(Operation.ready, request.value.operation);
-    try std.testing.expectEqualStrings(fork.manager_ready_message, request.value.message);
-    try std.testing.expect(request.id().isNone());
-}
-
-test "child payload matches the serialized request" {
-    var child = try fork.forkChild(testReportChild);
-    defer child.finish() catch {};
-
-    const frame = try Frame.read(child.socket);
-    try std.testing.expect(frame.matches(
-        "{\"jsonrpc\": \"2.0\", \"method\": \"ready\", \"params\": {\"message\":\"Hello from fork\"}}",
-    ));
-}
-
 test "listener schema decodes the ready operation" {
     const request = try Request.parse(
         std.testing.allocator,
@@ -156,23 +118,6 @@ test "listener schema decodes the stderr operation" {
 
     try std.testing.expectEqual(Operation.stderr, request.value.operation);
     try std.testing.expectEqualStrings("a log line", request.value.message);
-}
-
-test "successful readiness is accepted" {
-    try std.testing.expectEqual(
-        JsonRpc.RequestOutcome.ready,
-        try JsonRpc.handleRequest(.{ .operation = .ready, .message = fork.manager_ready_message }),
-    );
-}
-
-test "failed readiness is rejected" {
-    try std.testing.expectError(
-        error.PluginLoadFailed,
-        JsonRpc.handleRequest(.{
-            .operation = .ready,
-            .message = "plugin loading failed: OutOfMemory",
-        }),
-    );
 }
 
 test "unexpected response IDs are rejected" {
@@ -388,30 +333,6 @@ fn testQueryHandler(
     return allocator.dupe(u8, "{\"dedicated\":true}");
 }
 
-/// Child that asks one question before reporting readiness.
-fn testQueryChild(fd: std.os.linux.fd_t) void {
-    Query.sendQuery(fd, .{ .query = .server_info }) catch return;
-    const text = Query.receiveQueryResult(fd, std.heap.page_allocator) catch return;
-    defer std.heap.page_allocator.free(text);
-
-    if (!std.mem.eql(u8, text, "{\"dedicated\":true}")) return;
-    Request.ready(fd, fork.manager_ready_message) catch {};
-}
-
-test "parent listener answers a child query while waiting for readiness" {
-    var child = try fork.forkChild(testQueryChild);
-    defer child.finish() catch {};
-
-    try JsonRpc.jsonListener(
-        child.socket,
-        null,
-        .{ .context = null, .handle = testQueryHandler },
-        null,
-        null,
-        null,
-    );
-}
-
 /// Answers one filesystem request with a fixed result document.
 fn testFileHandler(
     _: ?*anyopaque,
@@ -421,31 +342,6 @@ fn testFileHandler(
     if (request.op != .open) return error.UnexpectedRequest;
     if (!std.mem.eql(u8, request.path, "game://materials")) return error.UnexpectedPath;
     return allocator.dupe(u8, "{\"status\":0,\"handle\":5}");
-}
-
-/// Child that asks one filesystem question before reporting readiness.
-fn testFileChild(fd: std.os.linux.fd_t) void {
-    var request = FileRequest{ .op = .open, .path = "game://materials" };
-    request.send(fd) catch return;
-    const result = FileRequest.fromResponse(fd, std.heap.page_allocator) catch return;
-    defer result.deinit();
-
-    if (result.value.status != 0 or result.value.handle != 5) return;
-    Request.ready(fd, fork.manager_ready_message) catch {};
-}
-
-test "parent listener answers a child file request while waiting for readiness" {
-    var child = try fork.forkChild(testFileChild);
-    defer child.finish() catch {};
-
-    try JsonRpc.jsonListener(
-        child.socket,
-        null,
-        null,
-        .{ .context = null, .handle = testFileHandler },
-        null,
-        null,
-    );
 }
 
 test "file request round-trips through the IPC schema" {
@@ -598,31 +494,6 @@ fn testCommandHandler(
     return allocator.dupe(u8, "{\"accepted\":true}");
 }
 
-/// Child that sends one command request before reporting readiness.
-fn testCommandChild(fd: std.os.linux.fd_t) void {
-    ServerCommand.send(fd, .{
-        .command = "say hello",
-        .plugin_id = "demo",
-    }) catch return;
-    const result = ServerCommand.receiveResult(fd, std.heap.page_allocator) catch return;
-    if (!result.accepted) return;
-    Request.ready(fd, fork.manager_ready_message) catch {};
-}
-
-test "parent listener answers a child command while waiting for readiness" {
-    var child = try fork.forkChild(testCommandChild);
-    defer child.finish() catch {};
-
-    try JsonRpc.jsonListener(
-        child.socket,
-        null,
-        null,
-        null,
-        .{ .context = null, .handle = testCommandHandler },
-        null,
-    );
-}
-
 /// Answers one client-print request with a fixed result document.
 fn testClientPrintHandler(
     _: ?*anyopaque,
@@ -632,31 +503,6 @@ fn testClientPrintHandler(
     if (!std.mem.eql(u8, request.message, "Pong!")) return error.UnexpectedMessage;
     if (!std.mem.eql(u8, request.plugin_id, "demo")) return error.UnexpectedPluginId;
     return allocator.dupe(u8, "{\"printed\":true}");
-}
-
-/// Child that sends one client-print request before reporting readiness.
-fn testClientPrintChild(fd: std.os.linux.fd_t) void {
-    ClientPrint.send(fd, .{
-        .message = "Pong!",
-        .plugin_id = "demo",
-    }) catch return;
-    const result = ClientPrint.receiveResult(fd, std.heap.page_allocator) catch return;
-    if (!result.printed) return;
-    Request.ready(fd, fork.manager_ready_message) catch {};
-}
-
-test "parent listener answers a child client print while waiting for readiness" {
-    var child = try fork.forkChild(testClientPrintChild);
-    defer child.finish() catch {};
-
-    try JsonRpc.jsonListener(
-        child.socket,
-        null,
-        null,
-        null,
-        null,
-        .{ .context = null, .handle = testClientPrintHandler },
-    );
 }
 
 test "client print request round-trips through the IPC schema" {

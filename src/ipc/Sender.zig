@@ -88,5 +88,6 @@ pub fn sendInvalidEventResponse(fd: std.os.linux.fd_t, request_json: []const u8)
             code = .InvalidParams;
         }
     }
+
     try sendErrorResponse(fd, id, code, "Event is invalid");
 }

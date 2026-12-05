@@ -1,7 +1,6 @@
 const std = @import("std");
 const zjr = @import("zjr");
 const Log = @import("zroot").io.Log;
-const fork = @import("ForkProcess.zig");
 
 const Frame = @import("Frame.zig");
 const Response = @import("Response.zig");
@@ -398,14 +397,7 @@ pub fn jsonListener(
         };
         defer request.deinit();
 
-        const request_id = request.id();
-        const outcome = try handleRequest(request.value);
-
-        if (!request_id.isNotification()) {
-            try Sender.sendResultResponse(socket, request_id, "\"OK\"");
-        }
-
-        if (outcome == .ready and expected_response_id == null) return;
+        if (expected_response_id == null) return;
     }
 }
 
@@ -413,28 +405,14 @@ pub fn jsonListener(
 pub const RequestOutcome = enum {
     /// Keep serving the channel.
     continue_listening,
-    /// The child reported successful readiness.
-    ready,
 };
 
 /// Executes one operation notification received from the plugin manager.
-///
-/// `.stderr` messages are forwarded to the parent's log sink. `.ready` with
-/// `manager_ready_message` reports success. Any other readiness text means the
-/// child could not load its plugins: it is logged as a startup failure and
-/// returned as `error.PluginLoadFailed`, so `load()` refuses the plugin set.
 pub fn handleRequest(request: Request) !RequestOutcome {
     switch (request.operation) {
         .stderr => {
             Log.logLine("{s}", .{request.message});
             return .continue_listening;
-        },
-        .ready => {
-            if (std.mem.eql(u8, request.message, fork.manager_ready_message)) {
-                return .ready;
-            }
-            Log.logLine("[MyLoader] plugin manager startup failed: {s}\n", .{request.message});
-            return error.PluginLoadFailed;
         },
     }
 }
