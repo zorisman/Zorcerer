@@ -28,19 +28,15 @@ pub fn sendResultResponse(fd: std.os.linux.fd_t, id: zjr.RpcId, result_json: []c
 
 /// Sends the successful JSON-RPC response for one event request.
 ///
-/// `id` is the ID of the request being answered. The result is the string
-/// returned by `Event.responseText`.
+/// `id` is the ID of the request being answered. The result is the event name,
+/// so the caller can tell which callback the acknowledgement belongs to.
 ///
-/// Errors: `error.NoSpaceLeft` when the stack buffer is too small,
-/// `error.NoResponseForNotification` when `id` is not a valid request ID,
-/// plus allocation and framing errors from message composition and
+/// Errors: `error.NoResponseForNotification` when `id` is not a valid request
+/// ID, plus allocation and framing errors from message composition and
 /// `Frame.write`.
 pub fn sendEventResponse(fd: std.os.linux.fd_t, event: Event, id: zjr.RpcId) !void {
     const allocator = std.heap.page_allocator;
-    var buffer: [64]u8 = undefined;
-    const message = try event.responseText(&buffer);
-
-    const result_json = try std.json.Stringify.valueAlloc(allocator, message, .{});
+    const result_json = try std.json.Stringify.valueAlloc(allocator, @tagName(event), .{});
     defer allocator.free(result_json);
 
     try sendResultResponse(fd, id, result_json);

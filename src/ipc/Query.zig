@@ -153,7 +153,7 @@ pub const Query = enum {
     /// Serializes `request` as a JSON-RPC request and sends it as one frame.
     ///
     /// Precondition: the parent must be listening for child requests, which holds
-    /// while it waits for readiness or for an event response.
+    /// while it waits for an event response.
     ///
     /// Errors: `error.WriteFailed` when the request does not fit the stack buffer
     /// or the write fails, `error.OutOfMemory` while encoding the parameters, and

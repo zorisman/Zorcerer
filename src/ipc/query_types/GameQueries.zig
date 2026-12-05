@@ -84,20 +84,20 @@ pub const Queries = struct {
     /// The returned slice is owned by the caller and allocated with
     /// `allocator`.
     ///
-    /// Errors: `QueryError` when the required interface is unavailable;
-    /// `error.OutOfMemory` when building the JSON text fails.
+    /// Errors: `QueryError` when the required interface is unavailable, plus
+    /// allocation and serialization errors from the result builders.
     pub fn handle(
         context: ?*anyopaque,
         allocator: std.mem.Allocator,
         request: Query.QueryRequest,
-    ) QueryError![]u8 {
+    ) anyerror![]u8 {
         const self: *Queries = @ptrCast(@alignCast(context orelse return QueryError.EngineUnavailable));
         return switch (request.query) {
-            .server_info => self.serverInfo(allocator),
-            .player_info => self.playerInfo(allocator, request.index),
-            .entity_exists => self.entityExists(allocator, request.index),
-            .server_cvar => self.serverCvar(allocator, request.name),
-            .client_cvar => self.clientCvar(allocator, request.index, request.name),
+            .server_info => QueryResult.ServerInfo.build(self, allocator),
+            .player_info => QueryResult.PlayerInfo.build(self, allocator, request.index),
+            .entity_exists => QueryResult.EntityInfo.build(self, allocator, request.index),
+            .server_cvar => QueryResult.CvarValue.buildServerCvar(self, allocator, request.name),
+            .client_cvar => QueryResult.CvarValue.buildClientCvar(self, allocator, request.index, request.name),
         };
     }
 };

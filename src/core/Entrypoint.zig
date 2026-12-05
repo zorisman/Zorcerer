@@ -25,10 +25,10 @@
 //! `jsonListener`. The child then serves VSP callback events through the
 //! manager's own listener (`PluginManager.listenForEvents`).
 //!
-//! Messages are framed JSON-RPC 2.0 messages (see src/core/ipc). The manager's
-//! readiness report is a `ready` notification whose `params.message` is the
-//! child's readiness text. The callbacks send a request named after the event
-//! and receive a JSON-RPC result `"Event is X"` (or an error response).
+//! Messages are framed JSON-RPC 2.0 messages (see src/ipc). Child log lines
+//! travel as `stderr` notifications. The callbacks send a request named after
+//! the event and receive a JSON-RPC result carrying the event name (or an
+//! error response).
 //! `unload` sends the child a `shutdown` request so plugin `unload()` hooks
 //! can still use the filesystem and game queries, waits for the reply, then
 //! closes the parent's socket end and reaps the child.
@@ -83,7 +83,6 @@ const ipc = root.ipc;
 const ssdk = root.ssdk;
 
 const zjr = @import("zjr");
-const Request = ipc.Request;
 const Shutdown = ipc.Shutdown;
 const Event = ipc.Event.Event;
 const Identifiers = ipc.IdentifierRegistry.Identifiers;
@@ -170,42 +169,29 @@ var plugin_manager = Manager.Manager.init();
 /// The forked plugin-manager process, or null while none runs.
 var manager_child: ?fork.ForkedChild = null;
 
-/// Child body: loads the plugin manager, reports readiness to the parent, and
-/// then serves callback events until the parent closes the channel.
+/// Child body: loads the plugin manager, then serves callback events until the
+/// parent closes the channel.
 ///
-/// Readiness is sent after the load attempt finishes, whether or not any
-/// plugins were found. A successful attempt sends `manager_ready_message`; a
-/// failed one sends the failure text, which the parent treats as a failed
-/// startup instead of ignoring it.
+/// A failed load is logged to the parent over the IPC channel, and the child
+/// still serves events so the parent's synchronous exchanges never block on a
+/// process that has stopped reading. The parent does not wait for a readiness
+/// notification: `load` returns once the child has been forked.
 ///
-/// The listener runs even when loading failed, so the Entrypoint's synchronous
-/// event exchange never blocks on a process that has already stopped reading.
-///
-/// Unlike a minimal reporting child, this one allocates and performs file and
-/// dynamic-library I/O while loading plugins. That is safe only as long as the
-/// parent is effectively single-threaded when `forkChild` is called, which
-/// holds for the engine's VSP `Load` call.
+/// Loading allocates and performs file and dynamic-library I/O in the child.
+/// That is safe only as long as the parent is effectively single-threaded when
+/// `forkChild` is called, which holds for the engine's VSP `Load` call.
 fn pluginManagerChild(fd: std.os.linux.fd_t) void {
     // The child must not call the engine's inherited LogPrint after the fork;
     // route manager and plugin messages to the parent over IPC instead.
     plugin_manager.setIpcLogger(fd);
 
     plugin_manager.loadPlugins() catch |err| {
-        // A global failure (unreadable plugin root, out of memory, ...) is
-        // reported as a failed readiness text so the parent refuses startup.
-        var message_buffer: [128]u8 = undefined;
-        const message = std.fmt.bufPrint(
-            &message_buffer,
-            "plugin load failed: {s}",
-            .{@errorName(err)},
-        ) catch "plugin load failed";
-        Request.ready(fd, message) catch return;
+        Log.logLine("[zorcerer] plugin load failed: {s}\n", .{@errorName(err)});
         Manager.listenForEvents(fd);
         plugin_manager.unloadAll();
         return;
     };
 
-    Request.ready(fd, fork.manager_ready_message) catch return;
     Manager.listenForEvents(fd);
     plugin_manager.unloadAll();
 }
@@ -310,26 +296,9 @@ fn load(
         return false;
     };
 
-    // Waits for the child's readiness report, forwarding any log lines it sends
-    // on the way. A failed plugin load is reported as a failed readiness text,
-    // so it refuses the startup instead of returning a successful load. The
-    // child keeps running (and the socket open) afterwards; unload() is what
-    // closes the socket and reaps it.
-    JsonRpc.jsonListener(
-        manager_child.?.socket,
-        null,
-        game_query_handler,
-        engine_file_handler,
-        engine_command_handler,
-        engine_client_print_handler,
-    ) catch |err| {
-        if (err != error.PluginLoadFailed) {
-            Log.logLine("[Zorcerer] plugin manager startup failed: {s}\n", .{@errorName(err)});
-        }
-        if (manager_child) |*child| child.finish() catch {};
-        manager_child = null;
-        return false;
-    };
+    // The child loads plugins in its own process and then serves events until
+    // unload() closes the socket and reaps it. Log lines the child sends during
+    // loading stay buffered until the first event exchange forwards them.
 
     const manifests = plugin_manager.readConfig() catch null;
     if (manifests) |m| {
@@ -394,7 +363,7 @@ fn unload(this: *anyopaque) callconv(.c) void {
 /// Does nothing while no manager process is running (before `load` succeeds or
 /// after `unload`). The exchange is synchronous: the manager answers every
 /// event with exactly one response frame, which `jsonListener` prints, so
-/// "Event is X" reaches stderr before the callback returns. Log notifications
+/// the acknowledgement reaches stderr before the callback returns. Log notifications
 /// sent by the child meanwhile are forwarded instead of being mistaken for the
 /// response.
 ///

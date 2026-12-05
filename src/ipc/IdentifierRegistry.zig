@@ -2,8 +2,8 @@
 //!
 //! Every exchange class owns exactly one fixed ID. Each exchange is
 //! synchronous and strictly one at a time, and the answering side is always
-//! listening while it waits for readiness, an event response, or the shutdown
-//! answer, so fixed positive IDs are sufficient and let the counterpart match
+//! listening while it waits for an event response or the shutdown answer, so
+//! fixed positive IDs are sufficient and let the counterpart match
 //! a response to its request. Distinct IDs prevent a reply from satisfying
 //! the wrong exchange.
 
@@ -22,31 +22,30 @@ pub const Identifiers = enum(i64) {
     /// Request ID the plugin-manager child uses for game queries.
     ///
     /// Queries are synchronous and strictly one at a time, and the parent is
-    /// always blocked on the child's readiness or event response while a query is
-    /// in flight, so a single fixed positive ID is sufficient.
+    /// always blocked on the child's event response while a query is in flight,
+    /// so a single fixed positive ID is sufficient.
     query_request_id = 100,
 
     /// Request ID the plugin-manager child uses for filesystem requests.
     ///
     /// File requests are synchronous and strictly one at a time: the child blocks
     /// until the engine process answers, and the parent is already listening while
-    /// it waits for readiness, an event response, or the shutdown answer.
+    /// it waits for an event response or the shutdown answer.
     file_request_id = 101,
 
     /// Request ID the plugin-manager child uses for engine command requests.
     ///
     /// Commands are synchronous and strictly one at a time: the child blocks until
     /// the engine process has accepted the command, and the parent is already
-    /// listening while it waits for readiness, an event response, or the shutdown
-    /// answer.
+    /// listening while it waits for an event response or the shutdown answer.
     server_command_request_id = 102,
 
     /// Request ID the plugin-manager child uses for client-print requests.
     ///
     /// Client prints are synchronous and strictly one at a time: the child blocks
     /// until the engine process has delivered the message, and the parent is
-    /// already listening while it waits for readiness, an event response, or the
-    /// shutdown answer. Keeping the ID distinct from `server_command_request_id`
+    /// already listening while it waits for an event response or the shutdown
+    /// answer. Keeping the ID distinct from `server_command_request_id`
     /// prevents a reply from satisfying the wrong exchange.
     client_print_request_id = 103,
 

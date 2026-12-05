@@ -98,17 +98,6 @@ test "child logging is sent over IPC" {
     try std.testing.expect(request.id().isNone());
 }
 
-test "listener schema decodes the ready operation" {
-    const request = try Request.parse(
-        std.testing.allocator,
-        "{\"jsonrpc\":\"2.0\",\"method\":\"ready\",\"params\":{\"message\":\"Hello from fork\"}}",
-    );
-    defer request.deinit();
-
-    try std.testing.expectEqual(Operation.ready, request.value.operation);
-    try std.testing.expectEqualStrings("Hello from fork", request.value.message);
-}
-
 test "listener schema decodes the stderr operation" {
     const request = try Request.parse(
         std.testing.allocator,
@@ -235,13 +224,7 @@ test "manager answers every Entrypoint event with a JSON-RPC result" {
         try std.testing.expect(!rpc_response.hasErr());
         try std.testing.expect(rpc_response.id.eql(@intFromEnum(Identifiers.event_request_id)));
 
-        var expected_buffer: [64]u8 = undefined;
-        const expected = try std.fmt.bufPrint(
-            &expected_buffer,
-            "Event is {s}",
-            .{case.name},
-        );
-        try std.testing.expectEqualStrings(expected, rpc_response.result.string);
+        try std.testing.expectEqualStrings(case.name, rpc_response.result.string);
     }
 }
 
@@ -263,7 +246,7 @@ test "manager ignores event notifications" {
     const rpc_response = try response.value();
     try std.testing.expect(!rpc_response.hasErr());
     try std.testing.expect(rpc_response.id.eql(@intFromEnum(Identifiers.event_request_id)));
-    try std.testing.expectEqualStrings("Event is unpause", rpc_response.result.string);
+    try std.testing.expectEqualStrings("unpause", rpc_response.result.string);
 }
 
 test "manager answers an unknown event instead of stalling" {
