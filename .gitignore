@@ -21,3 +21,8 @@ prompt.md
 
 # Nix
 .direnv/
+
+
+# Added by cargo
+
+/target
