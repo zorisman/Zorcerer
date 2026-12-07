@@ -2,8 +2,11 @@
 name = "zorcerer"
 version = "0.1.0"
 edition = "2024"
+build = "build/main.rs"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
+serde = "1.0.229"
+mlua = { version = "0.12", features = ["luajit", "vendored"] }
