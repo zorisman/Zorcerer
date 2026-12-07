@@ -1,5 +1,5 @@
-use core::ffi::{c_char, c_int, c_void};
 use crate::{codegen::indexes as Indexes, ssdk::types::CCommand};
+use core::ffi::{c_char, c_int, c_void};
 
 /// Typed description of the `IServerPluginCallbacks` methods the Entrypoint
 /// implements. Field order is the Source vtable slot order;
@@ -8,6 +8,7 @@ use crate::{codegen::indexes as Indexes, ssdk::types::CCommand};
 ///
 /// Every callback receives the plugin instance pointer as `this`; the
 /// Entrypoint ignores it because its state is process-global.
+#[repr(C)]
 pub struct VTable {
     /// Slot 0: called once by the engine to let the plugin initialize.
     /// Returning false tells the engine the plugin refused to load.
@@ -42,11 +43,8 @@ pub struct VTable {
 
     pub clientDisconnect: unsafe extern "C" fn(this: *mut c_void, entity: *mut c_void),
 
-    pub clientPutInServer: unsafe extern "C" fn(
-        this: *mut c_void,
-        entity: *mut c_void,
-        player_name: *const c_char,
-    ),
+    pub clientPutInServer:
+        unsafe extern "C" fn(this: *mut c_void, entity: *mut c_void, player_name: *const c_char),
 
     pub setCommandClient: unsafe extern "C" fn(this: *mut c_void, index: c_int),
 
@@ -154,6 +152,29 @@ impl VTable {
     }
 }
 
+impl Default for VTable {
+    fn default() -> Self {
+        return VTable {
+            load: VspDefaults::load,
+            unload: VspDefaults::unload,
+            pause: VspDefaults::pause,
+            unpause: VspDefaults::unpause,
+            getPluginDescription: VspDefaults::getPluginDescription,
+            levelInit: VspDefaults::levelInit,
+            serverActivate: VspDefaults::serverActivate,
+            gameFrame: VspDefaults::gameFrame,
+            levelShutdown: VspDefaults::levelShutdown,
+            clientActive: VspDefaults::clientActive,
+            clientDisconnect: VspDefaults::clientDisconnect,
+            clientPutInServer: VspDefaults::clientPutInServer,
+            setCommandClient: VspDefaults::setCommandClient,
+            clientSettingsChanged: VspDefaults::clientSettingsChanged,
+            clientConnect: VspDefaults::clientConnect,
+            clientCommand: VspDefaults::clientCommand,
+        };
+    }
+}
+
 /// Version strings this plugin answers to, newest first. All of them get
 /// the same vtable - the padding described above is what makes that safe.
 ///
@@ -184,15 +205,28 @@ pub const ENGINE_INTERFACE_VERSIONS: [&str; 3] = [
 // Rust raw pointers are nullable by themselves, which is the direct mapping.
 pub type Slot = *const c_void;
 // Zig: `?*c_int` out-parameter and `?*anyopaque` return are nullable raw pointers.
-pub type CreateInterfaceFn = unsafe extern "C" fn(
-    name: *const c_char,
-    return_code: *mut c_int,
-) -> *mut c_void;
+pub type CreateInterfaceFn =
+    unsafe extern "C" fn(name: *const c_char, return_code: *mut c_int) -> *mut c_void;
 
 mod VspDefaults {
+    use super::*;
     use crate::ssdk::types::{CCommand, PluginResult};
 
-use super::*;
+    pub unsafe extern "C" fn load(
+        this: *mut c_void,
+        interface_factory: CreateInterfaceFn,
+        game_server_factory: CreateInterfaceFn,
+    ) -> bool {
+        let _ = this;
+        let _ = interface_factory;
+        let _ = game_server_factory;
+
+        false
+    }
+
+    pub unsafe extern "C" fn unload(this: *mut c_void) {
+        let _ = this;
+    }
 
     pub unsafe extern "C" fn pause(this: *mut c_void) {
         let _ = this;

@@ -135,16 +135,16 @@ impl<T> Global<T> {
 /// VSP callbacks this entrypoint implements. `vsp::VTable` owns the slot
 /// order; this instance only selects the concrete functions.
 static PLUGIN_VTABLE: vsp::VTable = vsp::VTable {
-    load,
-    unload,
-    pause,
-    unpause,
-    get_plugin_description,
-    level_init,
-    server_activate,
-    level_shutdown,
-    client_command,
-    ..vsp::VTable::DEFAULT
+    load: load,
+    unload: unload,
+    pause: pause,
+    unpause: unpause,
+    getPluginDescription: get_plugin_description,
+    levelInit: level_init,
+    serverActivate: server_activate,
+    levelShutdown: level_shutdown,
+    clientCommand: client_command,
+    ..default()
 };
 
 /// Engine-side state for the read-only game queries served to the plugin
