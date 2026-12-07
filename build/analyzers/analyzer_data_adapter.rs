@@ -29,8 +29,8 @@ use std::process::{Command, Stdio};
 use serde::Deserialize;
 
 // Zig: `const EngineIndexesGenerator = @import("../EngineIndexesGenerator.zig");`
-// `crate::engine_indexes_generator` is the Rust port of that module and is
-// expected to provide (shapes from build/EngineIndexesGenerator.zig:302-344):
+// `crate::engine_indexes_generator` is the Rust port of that module; it
+// provides (shapes from build/EngineIndexesGenerator.zig:302-344):
 //   pub enum AnalysisKind { Method, Global, Enumerator }
 //   pub struct AnalysisRow {
 //       pub kind: AnalysisKind,
