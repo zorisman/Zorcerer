@@ -59,17 +59,19 @@
       };
 
       devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          pkgs.rustc
-          pkgs.cargo
-          pkgs.clippy
-          pkgs.rustfmt
-          pkgs.rust-analyzer
+        packages = with pkgs; [
+          rustc
+          cargo
+          clippy
+          rustfmt
+          rust-analyzer
+          libllvm
+          clang
 
           # TEMPORARY(zig): Zig toolchain and language server, only needed
           # while the old Zig code is still around. Remove both when done.
-          pkgs.zig_0_16
-          pkgs.zls_0_16
+          zig_0_16
+          zls_0_16
         ];
 
         # Lets rust-analyzer find the standard library sources.
