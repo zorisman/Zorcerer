@@ -8,10 +8,10 @@ build = "build/main.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-serde = "1.0.229"
+serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.2.3"
 mlua = { version = "0.12", features = ["luajit", "vendored"] }
 
 [build-dependencies]
-serde = "1.0.229"
+serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.2.3"
