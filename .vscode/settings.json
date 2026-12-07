@@ -1,3 +1,16 @@
 {
-    "rust-analyzer.server.path": "rust-analyzer"
+    "rust-analyzer.server.path": "rust-analyzer",
+    "editor.semanticTokenColorCustomizations": {
+    "[Night Owl]": {
+      "enabled": true,
+      "rules": {
+        "struct": "#addb67",
+        "enum": "#addb67",
+        "union": "#addb67",
+        "interface": "#addb67",
+        "namespace": "#7fdbca",
+        "parameter": "#f78c6c"
+      }
+    }
+  }
 }
