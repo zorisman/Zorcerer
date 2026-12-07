@@ -40,7 +40,7 @@ use serde::Deserialize;
 //   }
 //   pub fn generate_from_analysis(rows: &[AnalysisRow]) -> Result<String, E>
 //   // Zig: `generateFromAnalysis(allocator, rows) ![]u8`
-use crate::engine_indexes_generator::{generate_from_analysis, AnalysisKind, AnalysisRow};
+use crate::engine_indexes_generator::{AnalysisKind, AnalysisRow, generate_from_analysis};
 
 /// Zig: `const max_analyzer_output_bytes = 64 * 1024 * 1024;` - the per-run
 /// stdout cap of the `appendRemaining(.limited(...))` read.
@@ -317,9 +317,7 @@ pub fn prepare_analyzer_args(toml_path: &str) -> Result<PreparedAnalyzerArgs, Er
         return Err(Error::NoAnalyzerQueries);
     }
 
-    Ok(PreparedAnalyzerArgs {
-        runs: domain_runs,
-    })
+    Ok(PreparedAnalyzerArgs { runs: domain_runs })
 }
 
 /// Validates one query table and appends it to the bucket of the domain
@@ -359,8 +357,7 @@ fn bucket_query(
     }
 
     let full_header_path = make_joined_path(root_path, header);
-    if contains_unsupported_query_char(&full_header_path)
-        || contains_unsupported_query_char(target)
+    if contains_unsupported_query_char(&full_header_path) || contains_unsupported_query_char(target)
     {
         return Err(Error::UnsupportedQueryToken);
     }
@@ -481,16 +478,22 @@ fn make_analyzer_run(
     // probed with std::ifstream in the C++ tool) but separate argv elements,
     // so nothing here needs the UnsupportedQueryToken restrictions.
     match domain {
-        AnalyzerDomain::Server => append_args_from(&mut args, [
-            "-DGAME_DLL".to_owned(),
-            "-include".to_owned(),
-            make_joined_path(root_path, "game/server/cbase.h"),
-        ]),
-        AnalyzerDomain::Client => append_args_from(&mut args, [
-            "-DCLIENT_DLL".to_owned(),
-            "-include".to_owned(),
-            make_joined_path(root_path, "game/client/cbase.h"),
-        ]),
+        AnalyzerDomain::Server => append_args_from(
+            &mut args,
+            [
+                "-DGAME_DLL".to_owned(),
+                "-include".to_owned(),
+                make_joined_path(root_path, "game/server/cbase.h"),
+            ],
+        ),
+        AnalyzerDomain::Client => append_args_from(
+            &mut args,
+            [
+                "-DCLIENT_DLL".to_owned(),
+                "-include".to_owned(),
+                make_joined_path(root_path, "game/client/cbase.h"),
+            ],
+        ),
         AnalyzerDomain::Interface => {} // Self-contained headers need no prelude.
     }
 
@@ -534,7 +537,9 @@ fn detect_clang_resource_dir() -> Option<String> {
 
     let trimmed = stdout.trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'));
     if trimmed.is_empty()
-        || trimmed.chars().any(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
+        || trimmed
+            .chars()
+            .any(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
     {
         return None;
     }
@@ -685,10 +690,7 @@ fn strip_method_annotation(value: &str) -> &str {
         return value;
     }
 
-    const SIMPLE_ANNOTATIONS: [&str; 2] = [
-        "  (complete destructor)",
-        "  (deleting destructor)",
-    ];
+    const SIMPLE_ANNOTATIONS: [&str; 2] = ["  (complete destructor)", "  (deleting destructor)"];
     for annotation in SIMPLE_ANNOTATIONS {
         if let Some(stripped) = value.strip_suffix(annotation) {
             return stripped;
@@ -714,12 +716,7 @@ fn strip_method_annotation(value: &str) -> &str {
 /// last-value-wins handling. A repeated query that reports the same name
 /// at the same index is not treated as an overload, so it keeps its
 /// original name.
-fn method_name_conflicts(
-    rows: &[AnalysisRow],
-    owner: &str,
-    name: &str,
-    value: &str,
-) -> bool {
+fn method_name_conflicts(rows: &[AnalysisRow], owner: &str, name: &str, value: &str) -> bool {
     for row in rows {
         if row.kind != AnalysisKind::Method || row.owner != owner || row.name != name {
             continue;
@@ -843,13 +840,12 @@ fn add_analyzer_line(
         }
 
         let is_wildcard = query.methods.len() == 1 && query.methods[0] == "*";
-        let generated_name = if is_wildcard
-            && method_name_conflicts(rows, &query.name, method, index)
-        {
-            format!("{method}@{index}")
-        } else {
-            method.to_owned()
-        };
+        let generated_name =
+            if is_wildcard && method_name_conflicts(rows, &query.name, method, index) {
+                format!("{method}@{index}")
+            } else {
+                method.to_owned()
+            };
         rows.push(AnalysisRow {
             kind: AnalysisKind::Method,
             owner: query.name.to_owned(),
@@ -875,10 +871,7 @@ fn add_analyzer_line(
 /// Returns `Err(Error::EmptyAnalyzerOutput)` when stdout contains no
 /// rows, or an analyzer-routing/generator error for malformed output.
 /// Filesystem errors from writing `output_path` map to `Error::Io`.
-pub fn into_engine_indexes(
-    output_path: &str,
-    analysis: &AnalyzerOutput,
-) -> Result<(), Error> {
+pub fn into_engine_indexes(output_path: &str, analysis: &AnalyzerOutput) -> Result<(), Error> {
     if analysis.stdout.is_empty() {
         return Err(Error::EmptyAnalyzerOutput);
     }
@@ -952,7 +945,10 @@ impl std::fmt::Display for Error {
             Error::EmptyQueryField => write!(f, "a query field is empty"),
             Error::QueryHasNoMethods => write!(f, "a query has no selectors"),
             Error::UnsupportedQueryToken => {
-                write!(f, "a query token carries characters the brace-set grammar cannot")
+                write!(
+                    f,
+                    "a query token carries characters the brace-set grammar cannot"
+                )
             }
             Error::InvalidWildcardUsage => write!(f, "'*' must be the only selector of a query"),
             Error::AnalyzerArgumentsNotPrepared => {
